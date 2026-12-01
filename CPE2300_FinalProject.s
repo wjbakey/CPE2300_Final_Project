@@ -3,14 +3,18 @@
 
 .data
 #-- Input Handling
-.equ KEYHIT_ADDR, 0x4000002C #Key buffer
+.equ KEYHIT_ADDR, 0x4000002C # key buffer
+.equ MOUSE_X,     0x40000030 # horziontal cursor
+.equ MOUSE_Y, 	  0x40000034 # vertical cursor
+.equ CLICK, 	  0x40000038 # mouse button
+previous_mouse: .word 0      # previous button state
 # -- VGA Display
-.equ FB,      0x20000000 #frame buffer
-.equ PAL,     0x21000000 #palette
-.equ PRESENT, 0x21001008 #present
-.equ DEAD_COLOR, 1	#Dead palette index
-.equ ALIVE_COLOR, 2	#Alive palette index
-.equ LINE_COLOR, 3	#Grid line palette index
+.equ FB,      0x20000000 # frame buffer
+.equ PAL,     0x21000000 # palette
+.equ PRESENT, 0x21001008 # present
+.equ DEAD_COLOR, 1	# Dead palette index
+.equ ALIVE_COLOR, 2	# Alive palette index
+.equ LINE_COLOR, 3	# Grid line palette index
 # -- Grid/Cell Info (16x12 cell grid)
 .equ W,       192
 .equ L,       144       # length of screen
@@ -96,11 +100,75 @@ main:
 	
 # Returns the current keypress in a0
 read_key:
-	li t0, KEYHIT_ADDR	#Loads the address of the key register
-	lw a0 ,0(t0)		#Reads the value
+	li t0, KEYHIT_ADDR	# Loads the address of the key register
+	lw a0 ,0(t0)		# Reads the value
+	ret
+
+# handles the mouse clicks on the VGA display
+mouse_click:
+	
+	# save return address
+	addi sp, sp, -16
+	sw ra, 0(sp)
+	
+	# read mouse button status
+	li t0, CLICK
+	lw t1, 0(t0)
+	
+	# masks mouse status
+	andi t1, t1, 1 # left mouse button = LSB
+	
+	# save current state
+	sw t1, 0(t0)
+	
+	# load previous state
+	la t0, previous_mouse
+	lw t2, 0(t0)
+	
+	# continue if mouse isn't pressed
+	beqz t1, mouse_skip
+	
+	# continue if mouse was already pressed
+	bnez t2, mouse_skip
+	
+	# read X mouse coord
+	li t0, MOUSE_X
+	lw t1, 0(t0)
+	
+	# read Y mouse coord
+	li t0, MOUSE_Y
+	lw t2, 0(t0)
+	
+	# X edge case
+	bltz t1, mouse_skip # checks for negative index 
+	li t0, W # loads width
+	bge t1, t0, mouse_skip # checks if beyond width
+	
+	# Y edge case
+	bltz t2, mouse_skip # checks for negative index 
+	li t0, L # loads length
+	bge t2, t0, mouse_skip # checks if beyond length
+	
+	# convert pixel to grid index
+	li t0, CELL_SIZE # cell = 12x12 pixels
+	div a0, t1, t0 # col = MOUSE_X / 12
+	div a1, t2, t0 # row = MOUSE_Y / 12
+	
+	# toggle selected cell
+	call toggle_cell # (a0 = col, a1 = row)
+	
+	# update VGA display
+	call draw_grid
+	call present_frame
+	
+	mouse_skip:
+	
+	# restore return address
+	lw ra, 0(sp)
+	addi sp, sp, 16
 	ret
 	
-#Loads a predefined pattern to the grid based on keypress
+# Loads a predefined pattern to the grid based on keypress
 load_pattern:	#a0 = pattern
 	addi sp, sp, -16
 	sw ra, 0(sp)
@@ -202,6 +270,7 @@ load_cell:	# a0 = grid pointer, a1 = column, a2 = row, a3 = value (1 or 0)
 	add t3, t1, t3
 	sb a3, 0(t3)
 	ret
+	
 # Clears the whole grid to 0's ("Dead" cells)
 clear_grid:
 	bge a1, a2, clear_grid_return
@@ -536,6 +605,9 @@ step_and_draw:
 	lw ra, 0(sp)
 	addi sp, sp, 16
 	ret
+	
+	
+
 
 exit:
 # Exit the program safely
