@@ -31,10 +31,6 @@ nextGrid: .word 0     # pointer for gridB
 .text
 .globl main
 main:
-    # keyboard input functions
-    call mouse_click
-    call read_key
-    
 #Initialize the grids
 	la t0, gridA
 	la t1, currentGrid
@@ -57,7 +53,10 @@ main:
 
 	# Continuously check for keypress, branch based on key
 	main_loop:
-	call read_key
+	# keyboard input functions
+    	call mouse_click
+ 	call read_key
+ 	
 	#Check for 'n'
 	li t0, 110	#ASCII 'n'
 	bne a0, t0, next_gen_skip #If not 'n' being pressed, skip stepping to the next gen
