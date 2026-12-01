@@ -31,6 +31,10 @@ nextGrid: .word 0     # pointer for gridB
 .text
 .globl main
 main:
+    # keyboard input functions
+    call mouse_click
+    call read_key
+    
 #Initialize the grids
 	la t0, gridA
 	la t1, currentGrid
