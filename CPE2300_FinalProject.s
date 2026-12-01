@@ -500,64 +500,57 @@ draw_pixel:	#a0=x(COL), a1=y(ROW), a2=palette_index
 
 # Colors an entire cell on the VGA
 draw_cell: #a0=cell col, a1=cell row, a2=state (dead/alive)
-	#Store saved registers/return address
-	addi sp, sp, -32
-	sw ra, 0(sp) #return address
-	sw s0, 4(sp) #cell size
-	sw s1, 8(sp) #cell color
-	sw s2, 12(sp)#row counter
-	sw s3, 16(sp)#col counter
-	sw s4, 20(sp)#starting col coord
-	sw s5, 24(sp)#starting row coord
+    li t2, CELL_SIZE
+    mul t0, a1, t2
+    li t1, W
+    mul t0, t0, t1
+    mul t3, a0, t2
+    add t0, t0, t3
+    li t3, FB
+    add t0, t0, t3
 
-	# Convert grid coords to pixel coords
-	li s0, CELL_SIZE
-	mul s4, a0, s0	#starting col (pixel coords)
-	mul s5, a1, s0	#starting row (pixel coords)
-	# Choose color based on state
-	li s1, DEAD_COLOR
-	li t0, 1
-	bne a2, t0, alive_color_skip #If cell is alive, change to alive color
-	li s1, ALIVE_COLOR
-	alive_color_skip:
-	# Drawing cell (nested for loop)
-	li s2, 0 #current row
-draw_cell_outer:
-	bge s2, s0, draw_cell_return #If pixel outside of cell, exit function
-	li s3, 0 #current col
-draw_cell_inner:
-	mv t4, s1 #Temp drawing color
-	bge s3, s0, draw_cell_indexing #If pixel outside of cell, next row
-	beqz s2, color_grid_line # if pixel is row 0, gridline
-	beqz s3, color_grid_line # if pixel is col 0, gridline
-	j grid_line_skip
-	color_grid_line:
-	li t4, LINE_COLOR
-	grid_line_skip:
-	#Prepare arguments
-	add a0, s3, s4 #COL
-	add a1, s5, s2 #ROW
-	mv a2, t4 #PALETTE
-	# Draw the pixel
-	call draw_pixel
-	#Index the column
-	addi s3, s3, 1 #next col
-	j draw_cell_inner
-draw_cell_indexing:
-	addi s2, s2, 1 #next row
-	j draw_cell_outer
-draw_cell_return:
-	#Restore saved registers/ra
-	lw ra, 0(sp)
-	lw s0, 4(sp)
-	lw s1, 8(sp)
-	lw s2, 12(sp)
-	lw s3, 16(sp)
-	lw s4, 20(sp)
-	lw s5, 24(sp)
-	addi sp, sp, 32
-	ret
-	
+    # Choose the interior color
+    li t3, DEAD_COLOR
+    li t4, 1
+    bne a2, t4, draw_cell_color_ready
+    li t3, ALIVE_COLOR
+
+draw_cell_color_ready:
+	li a3, LINE_COLOR
+
+	# Draw entire top row as gridline
+	mv t5, t0
+	mv t6, t2
+
+draw_cell_top:
+	sb a3, 0(t5)
+	addi t5, t5, 1
+	addi t6, t6, -1
+	bnez t6, draw_cell_top
+
+	# draw the rest CELL SIZE - 1 rows
+	addi t4, t2, -1
+
+draw_cell_row:
+    add t0, t0, t1
+
+	# leftmost pixel is vertical gridline
+    sb a3, 0(t0)
+
+	# fill remaining pixels with cell color
+    addi t5, t0, 1
+    addi t6, t2, -1
+
+draw_cell_fill:
+	sb t3, 0(t5)
+    addi t5, t5, 1
+    addi t6, t6, -1
+    bnez t6, draw_cell_fill
+
+    addi t4, t4, -1
+    bnez t4, draw_cell_row
+    ret
+
 # draws the entire grid on the VGA
 draw_grid:
 	# stores saved registers/address
