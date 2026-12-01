@@ -118,12 +118,12 @@ mouse_click:
 	# masks mouse status
 	andi t1, t1, 1 # left mouse button = LSB
 	
-	# save current state
-	sw t1, 0(t0)
-	
 	# load previous state
 	la t0, previous_mouse
 	lw t2, 0(t0)
+	
+	# save current state
+	sw t1, 0(t0)
 	
 	# continue if mouse isn't pressed
 	beqz t1, mouse_skip
@@ -271,6 +271,43 @@ load_cell:	# a0 = grid pointer, a1 = column, a2 = row, a3 = value (1 or 0)
 	sb a3, 0(t3)
 	ret
 	
+# toggles the selected cell by the mouse alive or dead
+toggle_cell: # (a0 = col, a1 = row)
+	
+	# col edge case
+	bltz a0, toggle_skip
+	li t0, COLS
+	bge a0, t0, toggle_skip
+	
+	# row edge case
+	bltz a1, toggle_skip
+	li t0, ROWS
+	bge a1, t0, toggle_skip
+	
+	# index = row * COLS + col
+	li t0, COLS
+	mul t1, a1, t0 # row * COLS
+	add t1, t1, a0 # + col
+	
+	# load currentGrid
+	la t2, currentGrid
+	lw t2, 0(t2)
+	
+	# calculate cell address
+	add t2, t2, t1 # index + currentGrid
+	
+	# read and toggle cell state
+	lbu t3, 0(t2) # cell state
+	
+	# toggles cell state
+	xori t3, t3, 1 # xor by 1 flips the bit
+	
+	# store updated cell state
+	sb t3, 0(t2)
+	
+	toggle_skip:
+	ret
+
 # Clears the whole grid to 0's ("Dead" cells)
 clear_grid:
 	bge a1, a2, clear_grid_return
@@ -597,7 +634,7 @@ step_and_draw:
 	addi sp, sp, -16
 	sw ra, 0(sp)
 
-	call update_ge	neration # Calculate the next generation
+	call update_generation # Calculate the next generation
 	call swap_buffers # Make the new generation current
 	call draw_grid # Draw the updated grid
 	call present_frame # Display the updated frame buffer
