@@ -50,6 +50,7 @@ main:
 
 	# Load initial pattern
 	call initialize_grid
+	call present_frame
 
 	# Continuously check for keypress, branch based on key
 	main_loop:
@@ -57,12 +58,34 @@ main:
     	call mouse_click
  	call read_key
  	
-	#Check for 'n'
+	#Check for 'n' (next generation)
 	li t0, 110	#ASCII 'n'
 	bne a0, t0, next_gen_skip #If not 'n' being pressed, skip stepping to the next gen
 	call step_and_draw	#Step to next gen
 	j main_loop
 	next_gen_skip:
+	
+	#Check for 'c' (clear grid)
+	li t0, 99	#ASCII 'c'
+	bne a0, t0, clear_skip
+	#Clear gridA
+	li a0, 0	# A zero to load into each cell
+	la a1, currentGrid	# Pointer for gridA (used as loop index)
+	lw a1, 0(a1)
+	li t0, TOTALCELLS	# size of gridA
+	add a2, a1, t0	# Pointer for end of gridA
+	call clear_grid
+	#Clear gridB
+	li a0, 0	# A zero to load into each cell
+	la a1, nextGrid	# Pointer for gridB (used as loop index)
+	lw a1, 0(a1)
+	li t0, TOTALCELLS	# size of gridB
+	add a2, a1, t0	# Pointer for end of gridB
+	call clear_grid
+	call draw_grid
+	call present_frame
+	j main_loop
+	clear_skip:
 	
 	# Check for '1'
 	li t0, 49	#ASCII '1'
